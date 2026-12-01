@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Value Type vs Pointer — Visual Guide</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --bg2: #0f131b;
+    --panel: #151a24;
+    --panel2: #1a2130;
+    --line: #262d3c;
+    --text: #e8ebf2;
+    --muted: #8f98ab;
+    --dim: #4a5366;
+    --stack: #34d399;
+    --stack-bg: rgba(52,211,153,.10);
+    --heap: #f87171;
+    --heap-bg: rgba(248,113,113,.10);
+    --ptr: #38bdf8;
+    --ptr-bg: rgba(56,189,248,.10);
+    --accent: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    padding: 0 20px 100px;
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(167,139,250,.10), transparent 60%),
+      radial-gradient(900px 500px at 90% 0%, rgba(56,189,248,.08), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font: 15px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  /* ---------- header ---------- */
+  header { text-align: center; padding: 64px 0 40px; }
+  h1 {
+    font-size: clamp(26px, 4vw, 38px);
+    margin: 0 0 12px;
+    letter-spacing: -.02em;
+    background: linear-gradient(120deg, #e8ebf2 20%, var(--accent) 60%, var(--ptr));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .sub { color: var(--muted); margin: 0 auto; max-width: 620px; font-size: 15px; }
+  .sub .mono { color: var(--stack); }
+
+  /* ---------- legend ---------- */
+  .legend {
+    display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+    margin: 28px auto 0; max-width: 720px;
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12.5px; color: var(--muted);
+    background: var(--panel); border: 1px solid var(--line);
+    padding: 6px 13px; border-radius: 999px;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .dot.stack { background: var(--stack); box-shadow: 0 0 10px var(--stack); }
+  .dot.heap  { background: var(--heap);  box-shadow: 0 0 10px var(--heap); }
+  .dot.ptr   { background: var(--ptr);   box-shadow: 0 0 10px var(--ptr); }
+
+  /* ---------- section ---------- */
+  section { margin-top: 64px; }
+  .sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 20px; }
+  .sec-num {
+    flex: 0 0 auto;
+    width: 34px; height: 34px; border-radius: 9px;
+    display: grid; place-items: center;
+    font-size: 15px; font-weight: 700; color: var(--accent);
+    background: var(--panel2); border: 1px solid var(--line);
+  }
+  .sec-head h2 { font-size: 19px; margin: 0; letter-spacing: -.01em; font-weight: 650; }
+  .sec-head .src { color: var(--dim); font-size: 12.5px; margin-left: auto; font-family: ui-monospace, monospace; }
+
+  /* ---------- cards ---------- */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 900px) { .grid3 { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+
+  .card {
+    position: relative;
+    background: linear-gradient(180deg, var(--panel), var(--bg2));
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+    transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+  }
+  .card:hover { transform: translateY(-3px); border-color: #33405a; box-shadow: 0 12px 40px -20px rgba(0,0,0,.9); }
+  .card.ok  { border-top: 2px solid rgba(52,211,153,.55); }
+  .card.bad { border-top: 2px solid rgba(248,113,113,.55); }
+
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 600; letter-spacing: .02em;
+    padding: 3px 10px; border-radius: 999px; margin-bottom: 12px;
+  }
+  .tag.ok  { background: var(--stack-bg); color: var(--stack); }
+  .tag.bad { background: var(--heap-bg);  color: var(--heap); }
+  .tag.ptr { background: var(--ptr-bg);   color: var(--ptr); }
+
+  .sig { font-family: ui-monospace, monospace; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+  .sig b { color: var(--text); font-weight: 600; }
+
+  /* ---------- memory schematic ---------- */
+  .mem {
+    position: relative;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: rgba(0,0,0,.18);
+  }
+  .mem + .mem { margin-top: 10px; }
+  .mem-label {
+    font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--dim); margin-bottom: 10px; font-weight: 600;
+  }
+  .box {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 9px 14px; border-radius: 8px;
+    font-family: ui-monospace, monospace; font-size: 12.5px;
+    border: 1px solid; white-space: nowrap;
+    transition: transform .2s ease;
+  }
+  .card:hover .box { transform: scale(1.02); }
+  .box.stack { background: var(--stack-bg); border-color: rgba(52,211,153,.4); color: #97e8c4; }
+  .box.heap  { background: var(--heap-bg);  border-color: rgba(248,113,113,.4); color: #f6aba6; }
+  .box.ptr   { background: var(--ptr-bg);   border-color: rgba(56,189,248,.4); color: #9ad4f6; }
+  .empty { color: var(--dim); font-size: 12.5px; font-style: italic; }
+
+  /* stack -> heap arrow (case 1) */
+  .flow { display: flex; align-items: center; gap: 12px; }
+  .flow .wire {
+    flex: 1; height: 2px; min-width: 24px;
+    background: linear-gradient(90deg, var(--ptr), transparent);
+    position: relative;
+  }
+  .flow .wire::after {
+    content: ""; position: absolute; top: -3px; right: -1px;
+    border: 4px solid transparent; border-left-color: var(--ptr);
+  }
+
+  /* ---------- slice flat ---------- */
+  .flat { display: flex; gap: 4px; flex-wrap: wrap; padding: 4px 0; }
+  .flat .box { padding: 9px 11px; border-radius: 6px; }
+
+  /* ---------- slice scattered ---------- */
+  .scatter { display: grid; grid-template-columns: auto 1fr; gap: 7px 10px; align-items: center; }
+  .scatter .idx { color: var(--dim); font-size: 11px; text-align: right; }
+  .scatter .row { display: flex; align-items: center; gap: 8px; }
+  .scatter .to-heap {
+    flex: 1; height: 1px; min-width: 20px;
+    background: repeating-linear-gradient(90deg, var(--heap) 0 4px, transparent 4px 8px);
+    opacity: .6;
+  }
+
+  /* ---------- table ---------- */
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  tbody tr:last-child td { border-bottom: none; }
+  td.ok { color: var(--stack); font-weight: 600; }
+  td.bad { color: var(--heap); font-weight: 600; }
+
+  .bars { margin-top: 20px; display: grid; gap: 4px; }
+  .bars .lbl { font-size: 12px; color: var(--muted); margin-top: 12px; }
+  .track { height: 10px; border-radius: 6px; background: var(--panel2); overflow: hidden; }
+  .fill { height: 100%; border-radius: 6px; width: 0; animation: grow 1.2s cubic-bezier(.2,.8,.2,1) forwards; }
+  .fill.bad { background: linear-gradient(90deg, #ef4444, #f87171); }
+  .fill.ok  { background: linear-gradient(90deg, #059669, #34d399); }
+  @keyframes grow { to { width: var(--w); } }
+
+  /* ---------- note ---------- */
+  .note { color: var(--muted); font-size: 13px; margin: 16px 0 0; line-height: 1.65; }
+  .note b { color: var(--text); }
+  .note code { color: var(--ptr); font-size: 12.5px; background: var(--panel2); padding: 1px 6px; border-radius: 5px; }
+  .callout {
+    margin-top: 20px; padding: 16px 18px; border-radius: 12px;
+    background: linear-gradient(90deg, rgba(167,139,250,.10), transparent);
+    border-left: 3px solid var(--accent);
+    color: #cdd3e0; font-size: 13.5px;
+  }
+
+  /* ---------- memory map (real addresses) ---------- */
+  .mmap {
+    border: 1px solid var(--line); border-radius: 10px;
+    background: #0a0d13; overflow: hidden;
+    font-family: ui-monospace, monospace; font-size: 12.5px;
+  }
+  .mmap-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 14px; background: var(--panel2);
+    border-bottom: 1px solid var(--line);
+    font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600;
+  }
+  .mmap-head .dot { width: 8px; height: 8px; }
+  .mrow {
+    display: grid; grid-template-columns: 128px 148px 1fr;
+    gap: 10px; padding: 7px 14px; white-space: nowrap;
+    align-items: center;
+  }
+  .mrow + .mrow { border-top: 1px solid rgba(38,45,60,.5); }
+  .addr { color: var(--dim); }
+  .bytes { color: var(--muted); letter-spacing: .6px; }
+  .bytes b { color: var(--ptr); font-weight: 600; }
+  .anno { color: var(--text); font-size: 12px; }
+  .anno .k { color: var(--stack); }
+  .anno .p { color: var(--ptr); }
+  .anno .h { color: var(--heap); }
+  .anno .eq { white-space: nowrap;
+    background: var(--heap-bg); border: 1px dashed rgba(248,113,113,.3);
+    padding: 1px 6px; border-radius: 5px; color: #f6aba6; }
+  .mmap-foot {
+    padding: 9px 14px; border-top: 1px solid var(--line);
+    background: var(--panel2); color: var(--dim); font-size: 11px;
+  }
+  .stack-grow {
+    display: flex; align-items: center; gap: 8px;
+    color: var(--muted); font-size: 11.5px; margin: 8px 0 0 4px;
+  }
+  .stack-grow .ln { flex: 1; height: 1px; background: linear-gradient(90deg, var(--dim), transparent); }
+
+  /* ---------- references ---------- */
+  .refs { display: grid; gap: 8px; }
+  .ref {
+    display: flex; align-items: baseline; gap: 10px;
+    padding: 10px 13px; border-radius: 9px;
+    background: var(--panel); border: 1px solid var(--line);
+    text-decoration: none; color: var(--text); font-size: 13px;
+    transition: border-color .2s ease, background .2s ease, transform .2s ease;
+  }
+  .ref:hover { border-color: var(--ptr); background: var(--panel2); transform: translateX(3px); }
+  .ref .arrow { color: var(--ptr); flex: 0 0 auto; }
+  .ref .host { margin-left: auto; color: var(--dim); font-size: 11px; font-family: ui-monospace, monospace; }
+
+  /* ---------- entrance ---------- */
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+
+  footer { text-align: center; color: var(--dim); font-size: 12.5px; margin-top: 72px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Value Type vs Pointer di Go</h1>
+    <p class="sub">Kapan data hidup di <b style="color:var(--stack)">stack</b> (0 beban GC), kapan kabur ke <b style="color:var(--heap)">heap</b> — dan kenapa itu penting. Dari proyek <span class="mono">go-value-type</span>.</p>
+    <div class="legend">
+      <span class="chip"><span class="dot stack"></span> Stack — cepat, auto-free</span>
+      <span class="chip"><span class="dot heap"></span> Heap — GC harus lacak</span>
+      <span class="chip"><span class="dot ptr"></span> Pointer — alamat memori</span>
+    </div>
+  </header>
+
+  <!-- ============ 1 ============ -->
+  <section class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">1</span>
+      <h2>Return value vs return pointer</h2>
+      <span class="src">escape/escape.go</span>
+    </div>
+    <div class="grid2">
+
+      <div class="card ok">
+        <span class="tag ok">✅ TIDAK ESCAPE</span>
+        <div class="sig">func NewStack(x, y int) <b>Point</b></div>
+        <div class="mem">
+          <div class="mem-label">Stack</div>
+          <span class="box stack">Point{X:1, Y:2}</span>
+        </div>
+        <div class="mem">
+          <div class="mem-label">Heap</div>
+          <div class="empty">kosong — 0 alloc, GC tidak tersentuh</div>
+        </div>
+        <p class="note">Nilai disalin keluar. <b>p</b> hilang otomatis saat fungsi selesai.</p>
+      </div>
+
+      <div class="card bad">
+        <span class="tag bad">❌ ESCAPE</span>
+        <div class="sig">func NewHeap(x, y int) <b>*Point</b></div>
+        <div class="mem">
+          <div class="mem-label">Stack</div>
+          <div class="flow">
+            <span class="box ptr">p · 8 byte</span>
+            <span class="wire"></span>
+            <span class="box heap">Point{X:1, Y:2}</span>
+          </div>
+        </div>
+        <div class="mem">
+          <div class="mem-label">Heap</div>
+          <div class="empty">objek nyata pindah ke sini → GC lacak</div>
+        </div>
+        <p class="note">Pointer keluar scope → umur <b>p</b> melewati fungsi → <b>moved to heap</b>.</p>
+      </div>
+
+    </div>
+    <div class="callout">Pointer lokal yang tidak keluar fungsi (<code>SumViaLocalPointer</code>) tetap aman di stack. Yang menentukan <b>umur</b>, bukan sintaks <code>&amp;</code>.</div>
+  </section>
+
+  <!-- ============ 2 ============ -->
+  <section class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">2</span>
+      <h2>Peta memori nyata — alamat &amp; byte</h2>
+      <span class="src">64-bit · little-endian · int = 8 byte</span>
+    </div>
+    <div class="grid2">
+
+      <div class="card ok">
+        <span class="tag ok">VALUE — NewStack</span>
+        <div class="sig">Point{X:1, Y:2} · 16 byte, langsung di stack frame</div>
+        <div class="mmap">
+          <div class="mmap-head"><span class="dot stack"></span> Stack frame (tumbuh ke bawah ↓)</div>
+          <div class="mrow"><span class="addr">0xc0000a4f40</span><span class="bytes">01 00 00 00 00 00 00 00</span><span class="anno"><span class="k">X = 1</span></span></div>
+          <div class="mrow"><span class="addr">0xc0000a4f48</span><span class="bytes">02 00 00 00 00 00 00 00</span><span class="anno"><span class="k">Y = 2</span></span></div>
+          <div class="mmap-foot">Alamat naik per 8 byte. Datanya ada di sini, bukan di tempat lain.</div>
+        </div>
+        <div class="mmap" style="margin-top:10px;">
+          <div class="mmap-head"><span class="dot heap"></span> Heap</div>
+          <div class="mrow"><span class="addr">—</span><span class="bytes">tidak ada alokasi</span><span class="anno" style="color:var(--dim)">0 byte</span></div>
+        </div>
+      </div>
+
+      <div class="card bad">
+        <span class="tag bad">POINTER — NewHeap</span>
+        <div class="sig">*Point · pointer 8 byte di stack, object 16 byte di heap</div>
+        <div class="mmap">
+          <div class="mmap-head"><span class="dot stack"></span> Stack frame (tumbuh ke bawah ↓)</div>
+          <div class="mrow"><span class="addr">0xc0000a4f38</span><span class="bytes"><b>80 24 01 c0 00 00 00 00</b></span><span class="anno"><span class="p">p = 0xc000012480</span></span></div>
+          <div class="mmap-foot">Isi stack cuma alamat. Datanya tidak di sini.</div>
+        </div>
+        <div class="mmap" style="margin-top:10px;">
+          <div class="mmap-head"><span class="dot heap"></span> Heap — object di alamat yang ditunjuk</div>
+          <div class="mrow"><span class="addr">0xc000012480</span><span class="bytes">01 00 00 00 00 00 00 00</span><span class="anno"><span class="h">X = 1</span> <span class="eq">= isi p</span></span></div>
+          <div class="mrow"><span class="addr">0xc000012488</span><span class="bytes">02 00 00 00 00 00 00 00</span><span class="anno"><span class="h">Y = 2</span></span></div>
+          <div class="mmap-foot">GC telusuri pointer p → menemukan object ini di heap.</div>
+        </div>
+      </div>
+
+    </div>
+    <div class="callout">Alamat &amp; byte di atas ilustrasi konsisten (bukan hasil runtime). Cek ukuran asli dengan <code>unsafe.Sizeof(Point{})</code> → 16, <code>unsafe.Sizeof((*Point)(nil))</code> → 8.</div>
+  </section>
+
+  <!-- ============ 3 ============ -->
+  <section class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">3</span>
+      <h2>Layout slice: []Point vs []*Point</h2>
+      <span class="src">cmd/arraybench</span>
+    </div>
+    <div class="grid2">
+
+      <div class="card ok">
+        <span class="tag ok">VALUE · flattened</span>
+        <div class="sig">data := []<b>Point</b>{...}</div>
+        <div class="mem">
+          <div class="mem-label">Heap — satu blok rapat</div>
+          <div class="flat">
+            <span class="box stack">X1 Y2</span>
+            <span class="box stack">X3 Y4</span>
+            <span class="box stack">X5 Y6</span>
+            <span class="box stack">X7 Y8</span>
+          </div>
+        </div>
+        <p class="note">Baca berurutan, cache-friendly. <b>0 pointer</b> di dalam slice → GC cukup melewatinya.</p>
+      </div>
+
+      <div class="card bad">
+        <span class="tag bad">POINTER · scattered</span>
+        <div class="sig">data := []<b>*Point</b>{...}</div>
+        <div class="mem">
+          <div class="mem-label">Slice (pointer) → Heap (terpisah)</div>
+          <div class="scatter">
+            <span class="idx">0</span><div class="row"><span class="box ptr">ptr</span><span class="to-heap"></span><span class="box heap">X1 Y2</span></div>
+            <span class="idx">1</span><div class="row"><span class="box ptr">ptr</span><span class="to-heap"></span><span class="box heap">X5 Y6</span></div>
+            <span class="idx">2</span><div class="row"><span class="box ptr">ptr</span><span class="to-heap"></span><span class="box heap">X3 Y4</span></div>
+            <span class="idx">3</span><div class="row"><span class="box ptr">ptr</span><span class="to-heap"></span><span class="box heap">X7 Y8</span></div>
+          </div>
+        </div>
+        <p class="note">Pointer chasing → <b>cache miss</b>. GC wajib telusuri tiap pointer satu per satu.</p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ 4 ============ -->
+  <section class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">4</span>
+      <h2>Dampak ke GC &amp; alokasi</h2>
+      <span class="src">cmd/gcbench</span>
+    </div>
+    <div class="card">
+      <table>
+        <thead>
+          <tr><th>Return type</th><th>Alokasi heap</th><th>GC</th><th>Performa</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="mono">return *Point</td><td class="bad">10.000.000 alloc</td><td class="bad">aktif berkali-kali</td><td class="bad">lambat (GC pause)</td></tr>
+          <tr><td class="mono">return Point</td><td class="ok">0 alloc</td><td class="ok">tidak jalan</td><td class="ok">maksimal</td></tr>
+        </tbody>
+      </table>
+      <div class="bars">
+        <span class="lbl">Beban GC — return *Point</span>
+        <div class="track"><div class="fill bad" style="--w:100%"></div></div>
+        <span class="lbl">Beban GC — return Point</span>
+        <div class="track"><div class="fill ok" style="--w:3%"></div></div>
+      </div>
+      <div class="callout">Object terbaik buat Garbage Collector adalah object yang GC nggak pernah tahu keberadaannya.</div>
+    </div>
+  </section>
+
+  <!-- ============ 5 ============ -->
+  <section class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">5</span>
+      <h2>Kapan value escape?</h2>
+      <span class="src">escape/escape.go · kasus 2–6</span>
+    </div>
+    <div class="grid3">
+
+      <div class="card ok">
+        <span class="tag ok">STACK</span>
+        <div class="sig">SumViaLocalPointer</div>
+        <div class="mem"><div class="mem-label">Pointer lokal, tak keluar scope</div><span class="box stack">p := &amp;Point{...}</span></div>
+        <p class="note">Pakai pointer ≠ pasti heap. <b>does not escape</b>.</p>
+      </div>
+
+      <div class="card bad">
+        <span class="tag bad">HEAP</span>
+        <div class="sig">EscapeToGlobal</div>
+        <div class="mem"><div class="mem-label">Disimpan ke variabel global</div><div class="flow"><span class="box stack">local p</span><span class="wire" style="background:linear-gradient(90deg,var(--heap),transparent)"></span><span class="box heap">Sink *Point</span></div></div>
+        <p class="note">Umur p melewati fungsi → <b>moved to heap</b>.</p>
+      </div>
+
+      <div class="card bad">
+        <span class="tag bad">HEAP</span>
+        <div class="sig">EscapeViaInterface</div>
+        <div class="mem"><div class="mem-label">Dibungkus interface{} / any</div><span class="box heap">any(Point{...})</span></div>
+        <p class="note">Interface simpan data pointer → escape. <b>fmt.Println(p)</b> juga.</p>
+      </div>
+
+      <div class="card bad">
+        <span class="tag bad">HEAP</span>
+        <div class="sig">EscapeViaClosure</div>
+        <div class="mem"><div class="mem-label">Ditangkap closure yg direturn</div><span class="box heap">func() int { ...p... }</span></div>
+        <p class="note">Closure hidup lebih lama → <b>func literal escapes</b>.</p>
+      </div>
+
+      <div class="card ok">
+        <span class="tag ok">STACK</span>
+        <div class="sig">SmallBufferStack</div>
+        <div class="mem"><div class="mem-label">Ukuran konstan saat compile</div><span class="box stack">make([]int, 16)</span></div>
+        <p class="note">Compiler pesan tempat langsung di stack frame.</p>
+      </div>
+
+      <div class="card bad">
+        <span class="tag bad">HEAP</span>
+        <div class="sig">UnknownBufferHeap(n)</div>
+        <div class="mem"><div class="mem-label">Ukuran baru diketahui runtime</div><span class="box heap">make([]int, n)</span></div>
+        <p class="note"><b>does not escape</b> ≠ stack. Ukuran runtime paksa heap.</p>
+      </div>
+
+    </div>
+    <div class="callout"><code>-m</code> menunjukkan <b>alasan</b>, benchmark menunjukkan <b>hasil</b>. Konfirmasi selalu dengan <code>-benchmem</code>.</div>
+  </section>
+
+  <!-- ============ 6 ============ -->
+  <section class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">6</span>
+      <h2>Kapan value tidak otomatis lebih baik?</h2>
+    </div>
+    <div class="grid3">
+
+      <div class="card bad">
+        <span class="tag bad">HATI-HATI</span>
+        <div class="sig">Copy cost struct besar</div>
+        <div class="mem"><div class="mem-label">Pass by value = salin semua byte</div><span class="box heap">struct 1 KB disalin</span></div>
+        <p class="note">Struct besar &gt; ~128 byte: <b>*Point</b> bisa lebih murah dari copy.</p>
+      </div>
+
+      <div class="card bad">
+        <span class="tag bad">HATI-HATI</span>
+        <div class="sig">Interior pointer</div>
+        <div class="mem"><div class="mem-label">Struct di stack, field pointer di dalam</div><span class="box stack">User{ Tags []string }</span></div>
+        <p class="note">Struct di stack tetap bikin GC pindai <b>field pointer</b>-nya.</p>
+      </div>
+
+      <div class="card ok">
+        <span class="tag ok">AMAN</span>
+        <div class="sig">Stack growth</div>
+        <div class="mem"><div class="mem-label">Stack tumbuh → disalin → pointer di-adjust</div><span class="box stack">2KB → 4KB → 8KB</span></div>
+        <p class="note">Runtime sesuaikan pointer ke stack. Pointer ke stack tetap valid.</p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ 7 ============ -->
+  <section class="reveal">
+    <div class="sec-head">
+      <span class="sec-num">7</span>
+      <h2>Referensi — pedoman belajar</h2>
+    </div>
+    <div class="grid3">
+
+      <div class="card">
+        <span class="tag ptr">DOKUMENTASI RESMI</span>
+        <div class="refs">
+          <a class="ref" href="https://go.dev/ref/spec" target="_blank" rel="noopener"><span class="arrow">↗</span>Go Language Spec<span class="host">go.dev</span></a>
+          <a class="ref" href="https://go.dev/doc/gc-guide" target="_blank" rel="noopener"><span class="arrow">↗</span>A Guide to the Go Garbage Collector<span class="host">go.dev</span></a>
+          <a class="ref" href="https://pkg.go.dev/runtime#MemStats" target="_blank" rel="noopener"><span class="arrow">↗</span>runtime.MemStats<span class="host">pkg.go.dev</span></a>
+          <a class="ref" href="https://pkg.go.dev/unsafe#Sizeof" target="_blank" rel="noopener"><span class="arrow">↗</span>unsafe.Sizeof<span class="host">pkg.go.dev</span></a>
+          <a class="ref" href="https://pkg.go.dev/testing" target="_blank" rel="noopener"><span class="arrow">↗</span>testing — benchmark &amp; -benchmem<span class="host">pkg.go.dev</span></a>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="tag ok">ESCAPE &amp; PERFORMA</span>
+        <div class="refs">
+          <a class="ref" href="https://dave.cheney.net/2014/06/04/escape-analysis" target="_blank" rel="noopener"><span class="arrow">↗</span>Dave Cheney — Escape analysis<span class="host">dave.cheney.net</span></a>
+          <a class="ref" href="https://github.com/golang/go/blob/master/src/cmd/compile/internal/escape/escape.go" target="_blank" rel="noopener"><span class="arrow">↗</span>Source: compiler escape analysis<span class="host">github.com/golang</span></a>
+          <a class="ref" href="https://github.com/golang/go/wiki/Performance" target="_blank" rel="noopener"><span class="arrow">↗</span>Go Performance wiki<span class="host">github.com/golang</span></a>
+          <a class="ref" href="https://pkg.go.dev/cmd/compile" target="_blank" rel="noopener"><span class="arrow">↗</span>Compiler directives &amp; -gcflags<span class="host">pkg.go.dev</span></a>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="tag bad">KONTEKS LINTAS BAHASA</span>
+        <div class="refs">
+          <a class="ref" href="https://openjdk.org/jeps/401" target="_blank" rel="noopener"><span class="arrow">↗</span>JEP 401 — Value Classes<span class="host">openjdk.org</span></a>
+          <a class="ref" href="https://openjdk.org/projects/valhalla/" target="_blank" rel="noopener"><span class="arrow">↗</span>Project Valhalla<span class="host">openjdk.org</span></a>
+          <a class="ref" href="https://go.dev/doc/gc-guide#Latency" target="_blank" rel="noopener"><span class="arrow">↗</span>GC latency &amp; pause<span class="host">go.dev</span></a>
+        </div>
+      </div>
+
+    </div>
+    <div class="callout">Semua klaim di halaman ini bisa diverifikasi: <code>go build -gcflags='-m' ./escape</code> untuk alasan escape, <code>go run ./cmd/gcbench</code> untuk angka GC.</div>
+  </section>
+
+  <footer>go-value-type · visual guide · buka <code>visual.html</code> di browser</footer>
+
+</div>
+
+<script>
+  // munculkan section saat di-scroll
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) e.target.classList.add('in');
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+</script>
+</body>
+</html>
